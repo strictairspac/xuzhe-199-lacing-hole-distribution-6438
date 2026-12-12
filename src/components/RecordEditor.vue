@@ -4,7 +4,7 @@ import { fields } from '../domain/records'
 import type { Item } from '../core/types'
 import FieldInput from './FieldInput.vue'
 
-const props = defineProps<{ source: Item; onSave: (item: Item) => string; onRemove: (id: string) => string }>()
+const props = defineProps<{ source: Item; onSave: (item: Item) => string | Promise<string>; onRemove: (id: string) => string | Promise<string> }>()
 const emit = defineEmits<{ close: [] }>()
 const item = ref({ ...props.source, values: { ...props.source.values } })
 const confirm = ref(false)
@@ -16,7 +16,8 @@ onMounted(() => {
   dialog.value?.querySelector('input')?.focus()
 })
 onBeforeUnmount(() => { previous?.focus() })
-function finish(message: string) {
+async function finish(pending: string | Promise<string>) {
+  const message = await pending
   if (message) error.value = message
   else emit('close')
 }

@@ -3,6 +3,8 @@ import type { State } from './types'
 
 const key = meta.slug + ':workspace:v1'
 
+export const storageKey = key
+
 export function readState(): State | undefined {
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? 'null')

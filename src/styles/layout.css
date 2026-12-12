@@ -75,3 +75,7 @@ html[data-industry="3"] .hero-figure { background: color-mix(in oklch, var(--acc
   .filters { grid-template-columns: 1fr 1fr; }
   .filters small { grid-column: 1 / -1; }
 }
+.hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.decision-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.decision-list li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 9px 12px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; }
+.decision-list small { color: var(--muted); }

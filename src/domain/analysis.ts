@@ -1,4 +1,4 @@
-import type { Finding, Item, Parameters, PlotLayout, Result, Tone } from '../core/types'
+import type { Finding, Item, Parameters, PlotLayout, Result, SpecResult, Tone } from '../core/types'
 import { numberLabel as format } from '../core/workspace'
 
 type Point = [number, number]
@@ -41,10 +41,25 @@ function layoutFor(width: number, height: number, inset: number, shape: ReturnTy
   }) }
 }
 
+/** 只重算一张挂签规格的孔位图，供导出凭证时按签发时定格的外廓重新绘制。 */
+export function layoutForSpec(spec: { width: number; height: number; radius: number; holes: number }, parameters: Parameters): PlotLayout | undefined {
+  const inset = Number(parameters.inset)
+  const { width, height, radius, holes } = spec
+  if (![inset, width, height, radius, holes].every(Number.isFinite)) return undefined
+  if (radius <= inset || radius > Math.min(width, height) / 2 || holes < 4) return undefined
+  const shape = profile(width - 2 * inset, height - 2 * inset, radius - inset)
+  const spacing = shape.length / holes
+  const phase = (width - 2 * radius) / 2
+  const points: Point[] = []
+  for (let index = 0; index < holes; index++) points.push(shape.pointAt(phase + spacing * index).point)
+  return layoutFor(width, height, inset, shape, points)
+}
+
 export function evaluate(items: Item[], parameters: Parameters): Result {
   const [inset, pitch, tolerance, minimum] = ['inset', 'pitch', 'tolerance', 'corners'].map(key => Number(parameters[key]))
   const findings: Finding[] = []
   const marks: Result['plot']['marks'] = []
+  const specs: SpecResult[] = []
   let layout: PlotLayout | undefined
   let passed = 0
   let invalid = 0
@@ -53,6 +68,7 @@ export function evaluate(items: Item[], parameters: Parameters): Result {
     if (radius > Math.min(width, height) / 2 || radius <= inset) {
       invalid++
       findings.push({ id: item.id, title: item.name, tone: 'warn', value: '需检查外廓', detail: '圆角半径须大于缩进且不超过外廓短边的一半。' })
+      specs.push({ id: item.id, name: item.name, width, height, radius, holes: 0, spacing: 0, passed: false, valid: false })
       continue
     }
     const shape = profile(width - 2 * inset, height - 2 * inset, radius - inset)
@@ -73,6 +89,7 @@ export function evaluate(items: Item[], parameters: Parameters): Result {
     findings.push({ id: item.id, title: item.name, tone, value: `${count} 孔 · ${format(spacing)} mm`,
       detail: `顺时针四角孔数 ${corners.join(' / ')}，始点在上边中央。${good ? '针距与角内覆盖满足方案。' : '请调整针距或角内孔数要求。'}` })
     marks.push({ label: item.name, value: spacing, limit: pitch })
+    specs.push({ id: item.id, name: item.name, width, height, radius, holes: count, spacing, passed: good, valid: true })
   }
   return {
     headline: !marks.length ? '等待有效挂签外廓' : passed < marks.length ? '有挂签需要调针距' : invalid ? '可用样板均通过，外廓待检查' : '所有挂签可按当前针距试排',
@@ -82,5 +99,6 @@ export function evaluate(items: Item[], parameters: Parameters): Result {
       { label: '外廓无效', value: String(invalid), detail: '圆角越界或边距缩进过大' },
     ], findings,
     plot: { title: '闭合排孔与各款针距', unit: 'mm', marks, variant: 'matrix', layout },
+    specs,
   }
 }
